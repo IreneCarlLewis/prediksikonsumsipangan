@@ -1,4 +1,6 @@
 import streamlit as st
+import pandas as pd
+import penyimpanan as S
 
 st.set_page_config(page_title="Prediksi Konsumsi Pangan", layout="wide")
 
@@ -12,13 +14,25 @@ evaluasi = st.Page("halaman/evaluasi.py", title="Evaluasi Kinerja Model",
                    icon=":material/fact_check:")
 global_ = st.Page("halaman/interpretasi_global.py", title="Interpretasi Global",
                   icon=":material/bar_chart:")
-semua_halaman = [beranda, simulasi, lokal, evaluasi, global_]
+update = st.Page("halaman/perbarui_model.py", title="Perbarui Model",
+                    icon=":material/upload_file:")
+semua_halaman = [beranda, simulasi, lokal, evaluasi, global_, update]
 
 halaman_aktif = st.navigation(semua_halaman, position="hidden")
 
-# ---------- Sidebar: identitas aplikasi, menu, dan info data ----------
+# ---------- Keterangan data model yang sedang dipakai ----------
+BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
+         "Agustus", "September", "Oktober", "November", "Desember"]
+info = S.baca_info_model()
+tgl = pd.to_datetime(info["tanggal_diperbarui"], format="%d-%m-%Y %H:%M")
+tanggal = f"{tgl.day} {BULAN[tgl.month - 1]} {tgl.year}"
+
+# ---------- Sidebar: judul, keterangan data, dan menu ----------
 with st.sidebar:
     st.markdown("# :material/eco: Prediksi Konsumsi Pangan")
+    st.caption(f":material/database: BPS · {info['jumlah_kabkota']} kab/kota · "
+               f"{info['tahun_awal']}–{info['tahun_akhir']}  \n"
+               f":material/update: Diperbarui {tanggal}")
     st.divider()
     for halaman in semua_halaman:
         if halaman.title == halaman_aktif.title:
@@ -26,10 +40,6 @@ with st.sidebar:
                 st.page_link(halaman)
         else:
             st.page_link(halaman)
-    st.divider()
-    # with st.container(border=True, key="sidebar_info"):
-    #     st.markdown("**:material/database: Sumber data**")
-    #     st.caption("BPS, 514 kabupaten/kota, tahun 2022–2025")
 
 st.html("""
 <style>

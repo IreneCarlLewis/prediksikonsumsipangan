@@ -3,7 +3,8 @@ import pandas as pd
 import shap
 import streamlit as st
 from utils import (FITUR, NAMA_FAKTOR_AWAM, NAMA_FITUR, NAMA_FITUR_LENGKAP, NAMA_PANGAN, PERIODE,
-                   SATUAN, TARGET, angka_id, gabung, hitung_shap, nama_kelompok, takaran)
+                   SATUAN, TARGET, angka_id, gabung, hitung_shap, nama_kelompok, rentang_tahun,
+                   tahun_acuan, takaran)
 
 with st.container(key="kepala_beranda"):
     st.title("Interpretasi Lokal")
@@ -63,8 +64,8 @@ with st.container(border=True, key="kartu_grafikshap"):
             "- Batang **merah (+)** menaikkan prediksi, batang **biru (−)** menurunkan prediksi. "
             "Makin panjang batangnya, makin besar pengaruh faktor tersebut.\n"
             "- Angka abu-abu di sebelah kiri nama faktor adalah nilai yang Anda isi.\n"
-            "- **Tahun** dikunci pada 2025. Kontribusinya menunjukkan perbedaan tahun 2025 dibanding "
-            "rata-rata tahun 2022–2025, bukan pengaruh faktor sosial ekonomi.\n"
+            f"- **Tahun** dikunci pada {tahun_acuan()}. Kontribusinya menunjukkan perbedaan tahun "
+            f"{tahun_acuan()} dibanding rata-rata tahun {rentang_tahun()}, bukan pengaruh faktor sosial ekonomi.\n"
             "- Kontribusi menunjukkan cara model memakai setiap faktor, bukan bukti sebab-akibat.")
 
     # Tabel kontribusi (urut dari pengaruh terbesar)

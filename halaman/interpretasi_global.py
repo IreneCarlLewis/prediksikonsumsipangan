@@ -3,7 +3,7 @@ import numpy as np
 import streamlit as st
 from utils import (NAMA_FAKTOR_AWAM, NAMA_FITUR, NAMA_FITUR_LENGKAP, NAMA_PANGAN, TARGET,
                    URUTAN_FAKTOR, WARNA_FAKTOR, angka_id, baca_shap_global, gabung, gaya_grafik,
-                   nama_kelompok, penjelasan_kelompok_wilayah)
+                   nama_kelompok, penjelasan_kelompok_wilayah, rentang_tahun)
 with st.container(key="kepala_beranda"):
     st.title("Interpretasi Global")
 with st.container(border=True, key="kartu_global"):
@@ -56,7 +56,7 @@ with st.container(border=True, key="kartu_grafikglobal"):
                     f"{NAMA_FAKTOR_AWAM[kedua['fitur']]}. ")
     kalimat += f"Faktor yang pengaruhnya paling kecil adalah {NAMA_FAKTOR_AWAM[terakhir['fitur']]}."
     if tahun["nilai_rata2_shap"] >= kedua["nilai_rata2_shap"]:
-        kalimat += (f" Selain itu, perbedaan tahun (2022–2025) juga cukup berpengaruh, yang berarti "
+        kalimat += (f" Selain itu, perbedaan tahun ({rentang_tahun()}) juga cukup berpengaruh, yang berarti "
                     f"konsumsi {nama_pangan} ikut berubah dari tahun ke tahun.")
     st.markdown(kalimat)
     st.caption("Panjang batang menunjukkan rata-rata besar pengaruh faktor (rata-rata nilai SHAP "

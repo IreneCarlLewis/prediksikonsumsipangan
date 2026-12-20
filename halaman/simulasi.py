@@ -4,10 +4,11 @@ from io import BytesIO
 import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
-from utils import (FAKTOR, INFO_FAKTOR, KETERANGAN_KELOMPOK, NAMA_FITUR, NAMA_FITUR_AWAM,
-                   PERIODE, TAHUN_ACUAN, baca_data_panel, baca_metrik_per_cluster, gaya_grafik,
-                   keterangan_nilai, nama_kelompok, penjelasan_kelompok_wilayah,
-                   prediksi_12_pangan, teks_rentang, tentukan_cluster, tinggi_tabel)
+from utils import (FAKTOR, INFO_FAKTOR, NAMA_FITUR, NAMA_FITUR_AWAM,
+                   PERIODE, baca_data_panel, baca_metrik_per_cluster, gaya_grafik,
+                   keterangan_kelompok, keterangan_nilai, nama_kelompok, penjelasan_kelompok_wilayah,
+                   prediksi_12_pangan, rentang_tahun, tahun_acuan, teks_rentang, tentukan_cluster,
+                   tinggi_tabel)
 
 with st.container(key="kepala_beranda"):
     st.title("Simulasi Prediksi")
@@ -17,12 +18,13 @@ with st.container(border=True, key="kartu_simulasi"):
                 "tekan **Prediksi** lagi. Penjelasan setiap faktor tersedia di halaman Beranda.")
 
 data = baca_data_panel()
-data_2025 = data[data["Tahun"] == TAHUN_ACUAN]
+tahun = tahun_acuan()                                   # tahun data terbaru
+data_terbaru = data[data["Tahun"] == tahun]
 
-# Nilai contoh: nilai tengah (median) tahun 2025, bukan data wilayah tertentu
-contoh = {"Nilai tengah seluruh kabupaten/kota": data_2025[FAKTOR].median()}
+# Nilai contoh: nilai tengah (median) tahun terbaru, bukan data wilayah tertentu
+contoh = {"Nilai tengah seluruh kabupaten/kota": data_terbaru[FAKTOR].median()}
 for k in [0, 1, 2]:
-    bagian = data_2025[data_2025["cluster"] == k]
+    bagian = data_terbaru[data_terbaru["cluster"] == k]
     contoh[f"Wilayah khas {nama_kelompok(k)}"] = bagian[FAKTOR].median()
 contoh["Kosongkan (isi sendiri)"] = pd.Series(None, index=FAKTOR, dtype="float")   # semua isian kosong
 
@@ -40,7 +42,7 @@ with st.container(border=True, key="kartu_input"):
 
 
     pilihan = st.selectbox("Gunakan nilai contoh", list(contoh.keys()), key="pilihan_contoh",
-                        help="Nilai contoh adalah nilai tengah data tahun 2025, bukan data "
+                        help=f"Nilai contoh adalah nilai tengah data tahun {tahun}, bukan data "
                                 "kabupaten/kota tertentu. Setelah dipilih, setiap nilai tetap dapat "
                                 "diubah sesuai kondisi wilayah yang ingin disimulasikan.")
     nilai_contoh = contoh[pilihan].round(2)
@@ -101,9 +103,9 @@ with st.form("form_input", border=True):
                              value=nilai_awal("Nilai_tpt"), placeholder="Isi sendiri",
                              help=INFO_FAKTOR["Nilai_tpt"]["apa"], key=f"tpt_{pilihan}_{nomor}")
     kanan.caption(f"Rentang data: {teks_rentang('Nilai_tpt')}")
-    st.selectbox("Tahun acuan", [TAHUN_ACUAN], disabled=True,
-                 help="Tahun dikunci pada 2025 (tahun data terbaru), sehingga hasil menggambarkan "
-                      "kondisi tahun 2025.")
+    st.selectbox("Tahun acuan", [tahun], disabled=True,
+                 help=f"Tahun dikunci pada {tahun} (tahun data terbaru), sehingga hasil menggambarkan "
+                      f"kondisi tahun {tahun}.")
     st.caption("Keempat faktor saling berkaitan, misalnya wilayah dengan kemiskinan rendah umumnya "
                "memiliki IPM yang lebih tinggi. Isi kombinasi nilai yang wajar agar hasil prediksi "
                "lebih dapat dipercaya.")
@@ -148,7 +150,7 @@ if ditekan:
         try:
             nilai = {f: round(angka[f], 2) for f in ["Nilai_kp", "Nilai_ipm", "P0", "Nilai_tpt"]}
             klaster = tentukan_cluster(nilai)
-            baris_fitur = pd.DataFrame([{**nilai, "Tahun": TAHUN_ACUAN}])
+            baris_fitur = pd.DataFrame([{**nilai, "Tahun": tahun}])
             # Disimpan di session_state supaya bisa dipakai halaman Interpretasi Lokal
             st.session_state["input"] = nilai
             st.session_state["klaster"] = klaster
@@ -184,7 +186,7 @@ if "prediksi" in st.session_state:
                 satuan = "%" if f in ("P0", "Nilai_tpt") else ""
                 kolom[i].metric(NAMA_FITUR[f], f"{nilai[f]:.2f}{satuan}", border=True)
                 kolom[i].caption(keterangan_nilai(f, nilai[f]))
-            st.markdown(f"Termasuk **{nama_kelompok(klaster)}**: {KETERANGAN_KELOMPOK[klaster]}")
+            st.markdown(f"Termasuk **{nama_kelompok(klaster)}**: {keterangan_kelompok(klaster)}")
         penjelasan_kelompok_wilayah()
 
         # Tabel prediksi + R² model
@@ -239,7 +241,7 @@ if "prediksi" in st.session_state:
                    "(dibagi 10). Tabel di atas tetap memakai satuan asli.")
 
         
-        st.caption("Hasil merupakan perkiraan model berdasarkan pola data tahun 2022–2025, bukan data "
+        st.caption(f"Hasil merupakan perkiraan model berdasarkan pola data tahun {rentang_tahun()}, bukan data "
                    "resmi BPS, dan tidak dimaksudkan untuk meramal tahun-tahun mendatang.")
 
 

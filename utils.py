@@ -5,6 +5,9 @@ import pandas as pd
 import shap
 import streamlit as st
 
+from pelatihan import nama_cluster                  # cara memberi nama kelompok, sama dengan saat pelatihan
+from penyimpanan import model_default_dipakai       # True jika masih memakai model hasil penelitian
+
 # Alamat folder
 FOLDER_APP = Path(__file__).parent          # folder app_web/
 FOLDER_MODEL = FOLDER_APP / "model"         # scaler, K-Means, 36 RF
@@ -14,7 +17,6 @@ FOLDER_MODEL_UTAMA = FOLDER_APP.parent / "hasil_model_utama"   # PEMODELAN/hasil
 # Fitur dan target (HARUS sama dengan saat pelatihan) ----------
 FAKTOR = ["Nilai_kp", "Nilai_ipm", "P0", "Nilai_tpt"]   # 4 faktor sosial ekonomi
 FITUR = FAKTOR + ["Tahun"]                               # 5 fitur RF, urutan tidak boleh berubah
-TAHUN_ACUAN = 2025                                       # tahun yang dipakai di halaman Simulasi
 
 # Urutan kelompok pangan untuk tabel dan grafik
 TARGET = ["Total_Padi", "Total_Umbi", "Total_Ikan", "Total_Daging", "Total_Telur",
@@ -47,17 +49,19 @@ URUTAN_FAKTOR = ["Nilai_ipm", "P0", "Nilai_kp", "Nilai_tpt", "Tahun"]
 WARNA_FAKTOR = {"Nilai_ipm": "#2E7BD6", "P0": "#E8683A", "Nilai_kp": "#1EAD7E",
                 "Nilai_tpt": "#EBA40C", "Tahun": "#A3A3A3"}
 
-# Nomor cluster di model (0, 1, 2) -> nama yang ditampilkan
-SINGKATAN_CLUSTER = {0: "Kepadatan Sedang, Kemiskinan Sedang",
-                     1: "Kepadatan Tinggi, Kemiskinan Rendah",
-                     2: "Kepadatan Rendah, Kemiskinan Tinggi"}
-
+# Nomor cluster di model (0, 1, 2) -> nama yang ditampilkan.
+# Nama dibuat dari data dengan cara yang sama seperti saat pelatihan, sehingga ikut berubah jika
+# model diperbarui. Untuk model hasil penelitian hasilnya: 0 = Kepadatan Sedang, Kemiskinan Sedang;
+# 1 = Kepadatan Tinggi, Kemiskinan Rendah; 2 = Kepadatan Rendah, Kemiskinan Tinggi.
 def nama_kelompok(klaster):
-    return f"Kelompok Wilayah {klaster + 1} ({SINGKATAN_CLUSTER[klaster]})"
+    nama = nama_cluster(rata2_wilayah())
+    return f"Kelompok Wilayah {klaster + 1} ({nama[klaster]})"
 
 # ---------- Teks penjelasan untuk pengguna awam ----------
 PERIODE = "per orang per minggu"
 
+# Keterangan kelompok untuk model hasil penelitian (model default).
+# Model hasil pembaruan memakai keterangan otomatis (lihat fungsi keterangan_kelompok).
 KETERANGAN_KELOMPOK = {
     0: "Wilayah dengan kondisi menengah. Penduduknya tidak terlalu padat dan tidak terlalu jarang. "
        "Kualitas hidup (kesehatan, pendidikan, dan daya beli), jumlah penduduk miskin, dan angka "
@@ -128,7 +132,7 @@ def keterangan_nilai(fitur, nilai):
             return "kategori tinggi"
         return "kategori sangat tinggi"
     data = baca_data_panel()
-    tengah = data[data["Tahun"] == TAHUN_ACUAN][fitur].median()
+    tengah = data[data["Tahun"] == tahun_acuan()][fitur].median()
     if abs(nilai - tengah) <= 0.01:
         return f"sama dengan nilai tengah nasional ({tengah:.2f})"
     if nilai > tengah:
@@ -227,9 +231,69 @@ def teks_rentang(fitur):
     data = baca_data_panel()
     return f"{data[fitur].min():g}–{data[fitur].max():g}"
 
+
+# ---------- Keterangan data yang ikut berubah jika model diperbarui ----------
+def tahun_acuan():
+    """Tahun data terbaru. Dipakai sebagai tahun acuan di halaman Simulasi."""
+    return int(baca_data_panel()["Tahun"].max())
+
+def rentang_tahun():
+    """Rentang tahun data, misalnya '2022–2025'."""
+    data = baca_data_panel()
+    return f"{data['Tahun'].min()}–{data['Tahun'].max()}"
+
+def jumlah_kabkota():
+    return baca_data_panel()["Kabupaten/Kota"].nunique()
+
+def rata2_wilayah():
+    """Rata-rata 4 faktor setiap kab/kota dari seluruh tahun beserta nomor clusternya
+    (sama seperti data yang dipakai K-Means saat pelatihan)."""
+    data = baca_data_panel()
+    rata2 = data.groupby("Kabupaten/Kota")[FAKTOR].mean()
+    rata2["cluster"] = data.groupby("Kabupaten/Kota")["cluster"].first()
+    return rata2
+
+
+TINGKAT = {1: "paling rendah", 2: "sedang", 3: "paling tinggi"}    # peringkat 1 = nilai tengah terkecil
+
+def keterangan_kelompok(klaster):
+    """Model hasil penelitian memakai keterangan yang ditulis manual.
+    Model hasil pembaruan memakai keterangan yang dibuat dari data."""
+    if model_default_dipakai():
+        return KETERANGAN_KELOMPOK[klaster]
+
+    rata2 = rata2_wilayah()
+    peringkat = rata2.groupby("cluster")[FAKTOR].median().rank()     # peringkat nilai tengah antarkelompok
+    anggota = rata2[rata2["cluster"] == klaster]
+    jumlah_kota = anggota.index.str.startswith("Kota ").sum()
+    jumlah_kabupaten = len(anggota) - jumlah_kota
+    if jumlah_kota == 0:
+        jenis = "seluruhnya kabupaten"
+    elif jumlah_kabupaten == 0:
+        jenis = "seluruhnya kota"
+    else:
+        jenis = f"{jumlah_kabupaten} kabupaten dan {jumlah_kota} kota"
+
+    # contoh wilayah: 3 kab/kota yang paling dekat dengan titik pusat kelompoknya (paling khas)
+    scaler, kmeans = muat_clustering()
+    kolom = list(scaler.feature_names_in_)
+    z = pd.DataFrame(scaler.transform(anggota[kolom]), columns=kolom)
+    jarak = kmeans.transform(z)[:, klaster]                           # jarak ke titik pusat kelompok
+    contoh = anggota.index[jarak.argsort()[:3]].tolist()
+
+    def tingkat(fitur):
+        return TINGKAT[int(peringkat.loc[klaster, fitur])]
+
+    return (f"Kelompok ini berisi {len(anggota)} kabupaten/kota ({jenis}). "
+            f"Dibandingkan dua kelompok lain, kepadatan penduduknya "
+            f"{tingkat('Nilai_kp')}, IPM-nya {tingkat('Nilai_ipm')}, persentase penduduk miskinnya "
+            f"{tingkat('P0')}, dan tingkat pengangguran terbukanya {tingkat('Nilai_tpt')} "
+            f"(contoh: {gabung(contoh)}).")
+
+
 def tabel_kelompok():
     data = baca_data_panel()
-    terbaru = data[data["Tahun"] == TAHUN_ACUAN]
+    terbaru = data[data["Tahun"] == tahun_acuan()]
     baris = []
     for k in [0, 1, 2]:
         bagian = terbaru[terbaru["cluster"] == k]
@@ -245,11 +309,11 @@ def tabel_kelompok():
 
 def penjelasan_kelompok_wilayah():
     with st.expander("Apa itu Kelompok Wilayah?"):
-        st.markdown("Ke-514 kabupaten/kota dikelompokkan menjadi tiga kelompok wilayah berdasarkan "
+        st.markdown(f"Ke-{jumlah_kabkota()} kabupaten/kota dikelompokkan menjadi tiga kelompok wilayah berdasarkan "
             "kemiripan keempat faktor sosial ekonominya (metode K-Means). Setiap kelompok "
             "memiliki model prediksi sendiri yang belajar dari data anggota kelompoknya.")
-        st.markdown("\n".join(f"- **{nama_kelompok(k)}**: {KETERANGAN_KELOMPOK[k]}" for k in [0, 1, 2]))
-        st.caption("Angka pada tabel adalah nilai tengah (median) tahun 2025.")
+        st.markdown("\n".join(f"- **{nama_kelompok(k)}**: {keterangan_kelompok(k)}" for k in [0, 1, 2]))
+        st.caption(f"Angka pada tabel adalah nilai tengah (median) tahun {tahun_acuan()}.")
         st.dataframe(tabel_kelompok(), hide_index=True, width="stretch",
                      column_config={"Kepadatan": st.column_config.NumberColumn(format="%.0f"),
                                     "TPT (%)": st.column_config.NumberColumn(format="%.2f"),
